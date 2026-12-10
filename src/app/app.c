@@ -73,6 +73,7 @@
 #include "driver/st7735s.h"
 #include "driver/system.h"
 #include "driver/uart.h"
+#include "ui/bootlogo.h"
 #include "ui/helper.h"
 #include "ui/textentry.h"
 #include "ui/screen_main.h"
@@ -3884,17 +3885,29 @@ void APP_SetFm(uint32_t khz, uint8_t vol)
 	}
 }
 
-/* The power-on picture: external flash 0x0C0000, 128 x 128 RGB565, low byte first (stock reads these 32 KB at
- * power-on, EMULATOR.md; drawn from Sean's flash dump on the PC, 2026-11-27, it is his own picture). Only read; a
- * blank area (all 0xFF) draws nothing. */
+/* The power-on picture. A picture stored at external flash 0x0C0000 (128 x 128 RGB565, low byte first; stock
+ * reads these 32 KB at power-on, EMULATOR.md) is drawn. A blank area (all 0xFF), or no external flash, draws the
+ * built-in logo instead (assets/boot/logo.png, src/ui/bootlogo.c). The battery voltage is drawn on either. Only
+ * read: the stored picture is never written here. */
 #define SPLASH_ADDR   0x0C0000u
 #define SPLASH_MIN_MS 1500u
+enum { SPLASH_PIECE = 2048 };             /* 8 rows; gScratch, only at power-on, when nothing else has it */
 
-static bool splash(void)
+static void splash_rows(const uint8_t *b, uint32_t a)
 {
-	uint8_t *const b = gScratch;         /* 8 rows a piece; only at power-on, when nothing has the scratch RAM yet
-	                                      * (a buffer of its own made the build with FM transmit too big for the RAM) */
-	enum { SPLASH_PIECE = 2048 };
+	ST7735S_SetWindow(0, (uint8_t)(a / 256u), 128, (uint8_t)(SPLASH_PIECE / 256u));   /* 256 bytes a row */
+	for (unsigned i = 0; i < SPLASH_PIECE; i += 2u)
+		ST7735S_PushPixel((uint16_t)(b[i] | b[i + 1u] << 8));
+	ST7735S_End();
+	SYSTEM_WatchdogClear();
+}
+
+/* false: the first piece is all 0xFF, so there is no stored picture. The flash and the LCD share SPI1, so each
+ * read finishes before its rows are drawn (Sean, 2026-11-27: reading inside one open window drew two white rows,
+ * then black, then the radio restarted). */
+static bool splash_stored(void)
+{
+	uint8_t *const b = gScratch;
 	bool blank = true;
 
 	EXTFLASH_Read(SPLASH_ADDR, b, SPLASH_PIECE);
@@ -3902,21 +3915,56 @@ static bool splash(void)
 		blank = b[i] == 0xFFu;
 	if (blank)
 		return false;
-	/* drawn in the dark, then the backlight on, so it shows all at once (drawn in sight it built up row by row,
-	 * Sean, 2026-11-27) */
-	ST7735S_SetBacklight(false);
-	/* a few rows at a time: the flash and the LCD share SPI1 (the LCD's pixels go out by DMA), so each read finishes
-	 * before its rows are drawn and each window ends before the next read (Sean, 2026-11-27: reading inside one
-	 * open window drew two white rows, then black, then the radio restarted) */
 	for (uint32_t a = 0; a < 128u * 128u * 2u; a += SPLASH_PIECE) {
 		if (a)
 			EXTFLASH_Read(SPLASH_ADDR + a, b, SPLASH_PIECE);
-		ST7735S_SetWindow(0, (uint8_t)(a / 256u), 128, (uint8_t)(SPLASH_PIECE / 256u));   /* 256 bytes a row */
-		for (unsigned i = 0; i < SPLASH_PIECE; i += 2u)
-			ST7735S_PushPixel((uint16_t)(b[i] | b[i + 1u] << 8));
-		ST7735S_End();
-		SYSTEM_WatchdogClear();
+		splash_rows(b, a);
 	}
+	return true;
+}
+
+/* Copied into gScratch first, then drawn the same way as a stored picture, so the LCD window only reads RAM. */
+static void splash_logo(void)
+{
+	uint8_t *const b = gScratch;
+
+	for (uint32_t a = 0; a < 128u * 128u * 2u; a += SPLASH_PIECE) {
+		for (unsigned i = 0; i < SPLASH_PIECE; i++)
+			b[i] = gBootLogo[a + i];
+		splash_rows(b, a);
+	}
+}
+
+/* "7.2V", the same rounding as the menu's volts (status_fill). On the built-in logo the cells' background is the
+ * green under the letters, so they sit on the circle. On a stored picture it is black, so the digits stay readable
+ * whatever the picture is. No battery reading: nothing drawn. */
+static void splash_voltage(uint16_t bg)
+{
+	uint16_t mv = BATTERY_Millivolts();
+	char t[5];
+
+	if (!mv)
+		return;
+	mv = (uint16_t)(mv + 50u);
+	t[0] = (char)('0' + mv / 1000u % 10u);
+	t[1] = '.';
+	t[2] = (char)('0' + mv / 100u % 10u);
+	t[3] = 'V';
+	t[4] = 0;
+	UI_PrintString(t, (uint8_t)BOOTLOGO_VOLT_X, (uint8_t)BOOTLOGO_VOLT_Y, COLOR_TEXT, bg, 2);
+}
+
+static bool splash(void)
+{
+	bool stored;
+
+	/* drawn in the dark, then the backlight on, so it shows all at once (drawn in sight it built up row by row,
+	 * Sean, 2026-11-27) */
+	ST7735S_SetBacklight(false);
+	stored = s_xf_ok && splash_stored();
+	if (!stored)
+		splash_logo();
+	splash_voltage(stored ? COLOR_BG : BOOTLOGO_VOLT_BG);
 	ST7735S_SetBacklight(true);
 	return true;
 }
@@ -4282,9 +4330,10 @@ void APP_Init(void)
 #else
 	BT_Init(0);
 #endif
-	/* The radio's own power-on picture while the beeps' audio starts (Sean, 2026-11-27; ROADMAP 4.8). After
-	 * PROGRAM_Init, which starts the LCD again (its pin check) and so cleared a picture drawn before it. */
-	bool splash_on = s_xf_ok && !CRASH_Safe() && splash();
+	/* The power-on picture while the beeps' audio starts (Sean, 2026-11-27; ROADMAP 4.8). After PROGRAM_Init,
+	 * which starts the LCD again (its pin check) and so cleared a picture drawn before it. A stored picture if
+	 * there is one, otherwise the built-in logo; SAFE START skips both. */
+	bool splash_on = !CRASH_Safe() && splash();
 	uint32_t splash_t0 = SYSTEM_Ms();    /* held from when it shows */
 #if APP_FM_ENABLE
 	if (!CRASH_Safe())
@@ -4293,7 +4342,7 @@ void APP_Init(void)
 	while (splash_on && SYSTEM_Ms() - splash_t0 < SPLASH_MIN_MS)
 		SYSTEM_DelayMs(10);
 	ST7735S_KeepDark(false);
-	ST7735S_SetBacklight(true);          /* no picture: the light comes on with the main screen */
+	ST7735S_SetBacklight(true);          /* SAFE START left it dark: on with the main screen */
 #if MON_ENABLE
 	gMonBt = s_bt_on && !CRASH_Safe();   /* bg_tick starts it */
 #endif

@@ -15,13 +15,13 @@ Everything that runs on the radio is under `src/`. Everything else is a tool, a 
 | `src/radio/` | Radio behaviour with no screen: the radio core (`radio.c`: tune, squelch, TX), tones, scan, dual watch, VOX, DTMF sequences |
 | `src/store/` | Data kept in the radio's flash, read the stock way: calibration, channels, settings |
 | `src/app/` | The application: `app.c` (keys, screens, the main loop), `keys.h`, the key test, battery; the apps (`apps.h`, one file each, each behind an `ENABLE_APP_*` switch) |
-| `src/ui/` | Drawing: font, text and icon helpers, colours (`theme.h`), one file per screen (`screen_main.c`), and the generated `icons.c` / `icons.h` |
+| `src/ui/` | Drawing: font, text and icon helpers, colours (`theme.h`), one file per screen (`screen_main.c`), and the generated `icons.c` / `icons.h` and `bootlogo.c` / `bootlogo.h` |
 | `src/core/` | What runs first at power-on and is never patched: the update mode's start, the patch copier's use, the hand-over to the system (linked alone, `core.ld`) |
 | `src/module/` | The parts of the image (`map.h`), the app modules' loader, and the interface between system and apps: `modules.def` makes `api.S`, `api.ld`, `vars.ld`, `sysapi.ld`, `modules.mk`, `image.ld`, `modules.h` (`python tools/mkapi.py`; never edit those) |
 | `src/patch/` | System patches: check and copy ([PATCH-UPDATE](PATCH-UPDATE.md)) |
 | `src/update/` | The cable update mode. Safety-critical (AGENTS.md rule 3): change it only with `tests/update_host.py` and `tests/flasher_guard.py` passing |
 | `src/bt/`, `src/platform/` | Bluetooth: the API, GATT server, pairing (`src/bt/`), and the glue for JieLi's FM and Bluetooth libraries (`src/platform/jl_sdk/`) |
-| `assets/` | Source pictures for the firmware (below). Turned into C by `tools/mkassets.py` |
+| `assets/` | Source pictures for the firmware (below). Turned into C by `tools/mkassets.py` and `tools/mkboot.py` |
 | `tools/` | PC tools: unpack, build, check and flash images, the disassembler, the lifter (`tools/lift/`), the asset generator |
 | `emu/` | The emulator: our image and the stock app |
 | `tests/` | PC tests (`*_host.py`, `ui_preview.py`, `flasher_guard.py`) and small programs for a radio (`tests/radio/`) |
@@ -91,12 +91,22 @@ The C name is `ICON_` and the file name in capitals: `assets/icons/status_lamp.t
 ### Making and checking
 
 ```powershell
-python tools/mkassets.py            # after changing anything in assets/: rewrites src/ui/icons.c and icons.h
+python tools/mkassets.py            # after changing anything in assets/icons/: rewrites src/ui/icons.c and icons.h
+python tools/mkboot.py              # after changing assets/boot/logo.png: rewrites src/ui/bootlogo.c and bootlogo.h
 python tests/ui_preview.py          # draws the main screen on the PC into build/ui/*.png to look at
+python tools/mkboot.py --preview build/ui/boot.png   # the power-on logo, with a sample voltage
 ```
 
-`make check` runs `tools/mkassets.py --check` and fails if the generated files are out of date. Never edit
-`src/ui/icons.c` or `icons.h` by hand.
+`make check` runs `tools/mkassets.py --check` and `tools/mkboot.py --check`, and fails if the generated files
+are out of date. Never edit `src/ui/icons.c`, `icons.h`, `bootlogo.c` or `bootlogo.h` by hand.
+
+### Power-on logo
+
+`assets/boot/logo.png` is the picture drawn at power-on when the radio has no picture of its own stored
+(external flash `0x0C0000` all `0xFF`). `tools/mkboot.py` makes `src/ui/bootlogo.c`: 128×128 RGB565, low byte
+first, the same bytes the screen takes. Transparent pixels become black, and the picture is scaled to fill
+the square. The battery voltage is drawn on top, at `BOOTLOGO_VOLT_X` / `BOOTLOGO_VOLT_Y` in `bootlogo.h`.
+The check refuses a PNG where those letters would not sit on one flat colour.
 
 ### Later
 
