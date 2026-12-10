@@ -3,6 +3,7 @@
 // new for a radio whose build is older than that and a version that is newer. The apps' own are in appinfo.js (news).
 export const SYSTEM_NEWS = [
   { at: '2026-12-10T23:00:00Z', text: 'Key help is a table; UP and DOWN scroll it' },
+  { at: '2026-12-10T21:10:00Z', text: 'Power-on logo, with the battery voltage' },
   { at: '2026-12-10T20:00:00Z', text: 'WATCH MODE: show one VFO, or both' },
   { at: '2026-12-10T20:00:00Z', text: 'Apps can send tones and offer button shortcuts' },
   { at: '2026-12-09T23:22:00Z', text: 'CW: ramps stay on time, NRFB waits for lock' },

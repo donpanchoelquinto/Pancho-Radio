@@ -105,4 +105,4 @@ export function drawRgb565(canvas, pix) {
   g.putImageData(img, 0, 0);
 }
 
-export const BLANK_PICTURE = () => new Uint8Array(PIC_BYTES).fill(0xFF);   // all FF: no picture (app.c skips it)
+export const BLANK_PICTURE = () => new Uint8Array(PIC_BYTES).fill(0xFF);   // all FF: no stored picture (app.c draws the built-in logo)

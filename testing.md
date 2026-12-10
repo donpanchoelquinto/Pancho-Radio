@@ -309,6 +309,8 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 - [ ] Tools tab: a radio with a build from before it: the page says to update the system
 - [ ] Tools tab: while scanning, in an app or in the menu it says why it can't; delete APRS and its settings are gone
 - [ ] Tools tab: read, upload and remove the power-on picture (cable, then Bluetooth); it shows at power-on; pull the cable in the middle, then upload again
+- [ ] Power-on with no picture stored: the built-in logo (green circle, peach P) shows for about a second and a half, and the battery voltage is readable on the green to the right of the shirt. The digits match the menu's volts
+- [ ] A picture uploaded from the page still replaces the logo, with the voltage in white on a black patch in the same place. Remove the picture: the built-in logo comes back
 - [ ] The site on a phone: the bar at the bottom, the apps list, the remote's screen and keys in one view, the Tools settings
 - [ ] On an Android phone by Bluetooth: connect, keys, hold a key, install an app
 - [ ] CHIRP read and write by cable, then by Bluetooth

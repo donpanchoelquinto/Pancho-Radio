@@ -497,15 +497,15 @@ $('b-pic-up').addEventListener('click', () => picJob('Uploading', async link => 
   msg($('pic-msg'), 'Done and read back. Switch the radio off and on to see it.', 'good');
 }));
 $('b-pic-off').addEventListener('click', () => picJob('Removing the picture', async link => {
-  if (!confirm('Remove the power-on picture from the radio? Its own boot picture is gone after this unless you have a copy (Read from radio first).')) return;
+  if (!confirm('Remove the power-on picture from the radio? The built-in logo shows instead. Read from radio first if you want a copy.')) return;
   await writePicture(link, BLANK_PICTURE(), { progress: picProgress });
-  msg($('pic-msg'), 'Removed: the radio starts straight on its main screen.', 'good');
+  msg($('pic-msg'), 'Removed. The built-in logo shows at power-on.', 'good');
 }));
 $('b-pic-read').addEventListener('click', () => picJob('Reading', async link => {
   pic = await readPicture(link, { progress: picProgress });
   drawRgb565($('pic'), pic);
   $('b-pic-dl').disabled = false; $('b-pic-up').disabled = false;
-  msg($('pic-msg'), pic.every(x => x === 0xFF) ? 'The radio has no picture.' : 'Read the picture from the radio.', 'good');
+  msg($('pic-msg'), pic.every(x => x === 0xFF) ? 'No picture stored. The built-in logo shows at power-on.' : 'Read the picture from the radio.', 'good');
 }));
 $('b-pic-dl').addEventListener('click', () => download(pic, 'power-on-picture-128x128-rgb565.bin'));
 

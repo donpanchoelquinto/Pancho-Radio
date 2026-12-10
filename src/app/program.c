@@ -359,7 +359,7 @@ static bool write_block(uint32_t a, const uint8_t *d, uint32_t n)
 }
 
 /* The power-on picture (app.c splash): written in place like the channels, so a sector is erased only if it changed.
- * The whole picture written as FF (blank) turns it off. */
+ * The whole picture written as FF (blank) clears the stored picture. The built-in logo shows instead. */
 static bool write_picture(uint32_t off, const uint8_t *d, uint32_t n)
 {
 #if !SETTINGS_ENABLE_SAVE

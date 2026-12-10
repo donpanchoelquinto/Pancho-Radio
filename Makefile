@@ -203,9 +203,12 @@ NRFB05_TO_STOCK_PATCH ?= firmware/uv5rmini-fw-to-stock-nrfb-v0.05-hw1.7-1.1.2.pa
 NRFB05_REF_UFW := build/stock-nrfb05-flashable-reference.ufw
 NRFB05_UFW := build/open-uv5r-mini-nrfb-v0.05.ufw
 
-# Icons: assets/icons/*.txt -> src/ui/icons.c / icons.h (generated, committed; docs/LAYOUT.md).
+# Icons: assets/icons/*.txt -> src/ui/icons.c / icons.h.
+# Power-on logo: assets/boot/logo.png -> src/ui/bootlogo.c / bootlogo.h.
+# Both generated and committed (docs/LAYOUT.md).
 assets:
 	$(PYTHON) tools/mkassets.py
+	$(PYTHON) tools/mkboot.py
 
 $(REF_UFW): $(STOCK_UFW) $(TO_STOCK_PATCH)
 	@mkdir -p build
@@ -240,6 +243,7 @@ flashimg: ufw
 # Host syntax check with any GCC/Clang (no pi32v2 toolchain needed).
 check:
 	$(PYTHON) tools/mkassets.py --check
+	$(PYTHON) tools/mkboot.py --check
 	$(PYTHON) tools/mkapi.py --check
 	$(PYTHON) tests/help_host.py
 	$(PYTHON) tests/api_baseline_host.py

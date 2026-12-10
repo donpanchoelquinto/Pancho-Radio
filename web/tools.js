@@ -199,13 +199,13 @@ $('bt-up').addEventListener('click', () => picJob('Uploading', async l => {
 $('bt-read').addEventListener('click', () => picJob('Reading', async l => {
   pic = await readBoot(l, { progress });
   drawRgb565($('bt-pic'), pic);
-  pmsg(pic.every(x => x === 0xFF) ? 'The radio has no picture.' : 'The radio\'s picture. Download it to keep it.', 'good');
+  pmsg(pic.every(x => x === 0xFF) ? 'No picture stored. The built-in logo shows at power-on.' : 'The radio\'s picture. Download it to keep it.', 'good');
 }));
 $('bt-off').addEventListener('click', () => {
-  if (!confirm('Remove the power-on picture? Download it first to keep a copy.')) return;
+  if (!confirm('Remove the power-on picture? The built-in logo shows instead. Download it first to keep a copy.')) return;
   picJob('Removing the picture', async l => {
     await writeBoot(l, BLANK_PICTURE(), { progress });
-    pmsg('Removed. The radio starts on its main screen.', 'good');
+    pmsg('Removed. The built-in logo shows at power-on.', 'good');
   });
 });
 $('bt-dl').addEventListener('click', () => {
